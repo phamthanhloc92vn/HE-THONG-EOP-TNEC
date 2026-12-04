@@ -6,6 +6,7 @@ import Sidebar from "@/components/Sidebar";
 import Header from "@/components/Header";
 import { supabase } from "@/lib/supabase";
 import JdTemplateModal from "@/components/JdTemplateModal";
+import AtldRowDetail from "@/components/atld/AtldRowDetail";
 import { useJdTemplates, type JdTemplate } from "@/lib/jdTemplates";
 import { isManagerRole, normalizeName } from "@/lib/approvers";
 import { useCurrentUser } from "@/lib/useCurrentUser";
@@ -809,6 +810,8 @@ export default function RecruitmentPage() {
   };
   const [tableSubTab, setTableSubTab] = useState<"tong_hop" | "vong_1" | "vong_2" | "thu_viec">("tong_hop");
   const [candidates, setCandidates] = useState<any[]>([]);
+  // Popup thông tin ứng viên — bấm tên trên bảng để mở (cùng khuôn module Nhân viên)
+  const [detailCandId, setDetailCandId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
 
@@ -1933,43 +1936,47 @@ export default function RecruitmentPage() {
 
         <main className="flex-1 p-8 space-y-6 overflow-y-auto">
           {/* Sub Navigation Tabs */}
-          <div className="flex border-b border-slate-200">
+          {/* Điện thoại: "Báo cáo tuần" lên dòng riêng phía trên (order-first),
+              3 tab chia đều một hàng, ẩn icon + nhãn ngắn — thấy đủ không phải trượt. */}
+          <div className="flex flex-wrap border-b border-slate-200">
             <button
               onClick={() => setActiveTab("dashboard")}
-              className={`flex items-center gap-2 px-6 py-3 text-xs font-bold border-b-2 transition-all ${
+              className={`flex flex-1 sm:flex-none items-center justify-center gap-2 px-2 sm:px-6 py-3 text-xs font-bold border-b-2 transition-all whitespace-nowrap ${
                 activeTab === "dashboard"
                   ? "border-[#005BAC] text-[#005BAC]"
                   : "border-transparent text-slate-400 hover:text-slate-600"
               }`}
             >
-              <ArrowUpDown size={14} />
+              <ArrowUpDown size={14} className="hidden sm:block" />
               Tổng quan
             </button>
             <button
               onClick={() => setActiveTab("table_view")}
-              className={`flex items-center gap-2 px-6 py-3 text-xs font-bold border-b-2 transition-all ${
+              className={`flex flex-1 sm:flex-none items-center justify-center gap-2 px-2 sm:px-6 py-3 text-xs font-bold border-b-2 transition-all whitespace-nowrap ${
                 activeTab === "table_view"
                   ? "border-[#005BAC] text-[#005BAC]"
                   : "border-transparent text-slate-400 hover:text-slate-600"
               }`}
             >
-              <FileText size={14} />
-              Danh sách ứng viên {candidates.length > 0 && `(${candidates.length})`}
+              <FileText size={14} className="hidden sm:block" />
+              <span className="hidden sm:inline">Danh sách ứng viên</span>
+              <span className="sm:hidden">Ứng viên</span>
+              {candidates.length > 0 && `(${candidates.length})`}
             </button>
             <button
               onClick={() => setActiveTab("scorer")}
-              className={`flex items-center gap-2 px-6 py-3 text-xs font-bold border-b-2 transition-all ${
+              className={`flex flex-1 sm:flex-none items-center justify-center gap-2 px-2 sm:px-6 py-3 text-xs font-bold border-b-2 transition-all whitespace-nowrap ${
                 activeTab === "scorer"
                   ? "border-[#005BAC] text-[#005BAC]"
                   : "border-transparent text-slate-400 hover:text-slate-600"
               }`}
             >
-              <Upload size={14} />
+              <Upload size={14} className="hidden sm:block" />
               Chấm điểm CV
             </button>
             <button
               onClick={() => setIsReportOpen(true)}
-              className="flex items-center gap-2 ml-auto px-4 py-2 my-1.5 mr-4 text-xs font-bold text-white bg-[#005BAC] hover:bg-blue-700 rounded-xl shadow-md transition-all active:scale-95 shrink-0"
+              className="order-first sm:order-none w-full sm:w-auto justify-center mb-1 sm:mb-1.5 sm:ml-auto sm:mr-4 flex items-center gap-2 px-4 py-2 sm:my-1.5 text-xs font-bold text-white bg-[#005BAC] hover:bg-blue-700 rounded-xl shadow-md transition-all active:scale-95 shrink-0 whitespace-nowrap"
             >
               <FileDown size={14} />
               Báo cáo tuần
@@ -2649,10 +2656,12 @@ export default function RecruitmentPage() {
           {/* TAB 2: SPREADSHEET TABLE VIEW */}
           {activeTab === "table_view" && (
             <div className="space-y-6">
-              {/* Controls bar */}
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              {/* Controls bar — flex-wrap: 3 cụm (tab / bộ lọc / tìm kiếm + nút) giữ cỡ
+                  tự nhiên, thiếu chỗ thì cả cụm xuống hàng thay vì bị bóp méo. */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 {/* Sheets Subtabs */}
-                <div className="flex bg-slate-200/50 p-1 rounded-xl gap-1 w-fit border border-slate-200 max-w-full overflow-x-auto scrollbar-none shrink-0">
+                {/* Điện thoại: lưới 2×2 để thấy đủ 4 tab (cuộn ngang thì tab Thử Việc bị khuất) */}
+                <div className="grid grid-cols-2 w-full sm:flex sm:w-fit bg-slate-200/50 p-1 rounded-xl gap-1 border border-slate-200 max-w-full overflow-x-auto scrollbar-none shrink-0">
                   {[
                     { id: "tong_hop", label: "Tổng Hợp" },
                     { id: "vong_1", label: "Vòng 1" },
@@ -2664,7 +2673,7 @@ export default function RecruitmentPage() {
                       <button
                         key={tab.id}
                         onClick={() => setTableSubTab(tab.id as any)}
-                        className={`px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${
+                        className={`px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-between sm:justify-center gap-1.5 whitespace-nowrap shrink-0 ${
                           tableSubTab === tab.id
                             ? "bg-[#005BAC] text-white shadow-sm font-bold"
                             : "text-slate-600 hover:bg-white/40"
@@ -2684,11 +2693,13 @@ export default function RecruitmentPage() {
                 {/* 3 bộ lọc: khoảng ngày / kết quả theo tab / phòng ban */}
                 <div className="flex flex-wrap items-center gap-2">
                   {/* 1. Khoảng ngày — dùng input type="date" để có lịch chọn trực quan */}
-                  <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-sm">
+                  <div className="flex flex-wrap items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-sm max-w-full">
                     <Calendar size={13} className="text-slate-400 shrink-0" />
                     <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider shrink-0">
                       {RESULT_FILTER_CONFIG[tableSubTab].dateLabel}
                     </span>
+                    {/* Cặp "từ → đến" là một cụm: màn hẹp thì cả cụm xuống dòng, không tách lẻ */}
+                    <span className="flex items-center gap-1.5">
                     <input
                       type="date"
                       value={filterDateFrom}
@@ -2706,6 +2717,7 @@ export default function RecruitmentPage() {
                       title="Đến ngày"
                       className="text-xs font-semibold text-slate-700 bg-transparent outline-none cursor-pointer w-[112px]"
                     />
+                    </span>
                   </div>
 
                   {/* 2. Kết quả — danh sách đổi theo tab đang mở */}
@@ -2757,8 +2769,9 @@ export default function RecruitmentPage() {
                 </div>
 
                 {/* Search & Refresh */}
-                <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-                  <div className="relative w-full sm:w-64">
+                {/* Điện thoại: lưới 2 cột, nút rộng bằng nhau; từ md về lại hàng ngang */}
+                <div className="grid grid-cols-2 gap-2 w-full md:flex md:flex-wrap md:items-center md:gap-3 md:w-auto">
+                  <div className="relative col-span-2 w-full md:w-64">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
                     <input
                       type="text"
@@ -2776,8 +2789,8 @@ export default function RecruitmentPage() {
                     <FileDown size={14} /> Xuất Excel
                   </button>
                   {canManage && (
-                    <div className="flex items-center gap-2">
-                      <button 
+                    <div className="contents md:flex md:items-center md:gap-2">
+                      <button
                         onClick={() => setIsAddOpen(true)}
                         className="flex items-center gap-1.5 bg-[#005BAC] hover:bg-blue-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition-all active:scale-95 shadow"
                       >
@@ -3057,6 +3070,22 @@ export default function RecruitmentPage() {
                                   );
                                 }
 
+                                // Tên ứng viên: bấm để mở popup xem đủ thông tin (sửa tên trong popup)
+                                if (col.key === "name") {
+                                  return (
+                                    <td key={col.key} style={frozenCellStyle(colIdx)} className={`p-0 border border-slate-100${frozenCellClass(colIdx)}`}>
+                                      <button
+                                        type="button"
+                                        onClick={() => setDetailCandId(candidate.id)}
+                                        title="Xem thông tin ứng viên"
+                                        className="block w-full text-left px-2 py-1 text-xs font-semibold text-[#005BAC] hover:underline whitespace-nowrap overflow-hidden text-ellipsis cursor-pointer"
+                                      >
+                                        {val || <span className="text-slate-300 italic font-normal">(chưa có tên)</span>}
+                                      </button>
+                                    </td>
+                                  );
+                                }
+
                                 let cellValue = val || "";
                                 if ((col.key === "v1_date" || col.key === "v2_date") && !val) {
                                   cellValue = resolveStageDate(col.key, candidate);
@@ -3092,6 +3121,48 @@ export default function RecruitmentPage() {
                   </table>
                 </div>
               </div>
+
+              {/* Popup thông tin ứng viên — các cột của tab đang mở, không phải cuộn ngang.
+                  Ô gõ được trên bảng thì sửa được ở đây (cùng handleUpdateCandidateField);
+                  ô chọn (trạng thái / kết quả / phòng ban) chỉ hiển thị, đổi trên bảng. */}
+              {(() => {
+                const c = detailCandId ? candidates.find((x) => x.id === detailCandId) : null;
+                if (!c) return null;
+                const fields = getColumnsForTab(tableSubTab)
+                  .filter((col) => col.key !== "stt")
+                  .map((col: any) => {
+                    const raw = c[col.key];
+                    let text: string = raw || "";
+                    if (col.key === "created_at" && raw) text = new Date(raw).toLocaleDateString("vi-VN");
+                    else if (col.type === "status") text = raw === "rejected" ? "FAIL" : raw === "new" ? "LƯU CV" : "PASS CV";
+                    else if ((col.key === "v1_date" || col.key === "v2_date") && !raw) text = resolveStageDate(col.key, c);
+                    else if (["v1_result", "v2_result", "v1_result_readonly", "v2_result_readonly"].includes(col.type)) text = raw || "Chờ đánh giá";
+                    else if (col.type === "probation_result") text = raw || "Chờ nhận việc";
+                    else if (col.type === "department") text = raw || "Chưa xếp phòng";
+                    const editable = !col.readOnly && (!col.type || col.type === "date" || col.type === "probation_contract");
+                    return {
+                      label: col.label,
+                      wide: col.key === "notes" || col.key.endsWith("_notes"),
+                      value: editable ? (
+                        <EditableCell
+                          value={text}
+                          onSave={(newVal) => handleUpdateCandidateField(c.id, col.key, newVal)}
+                          readOnly={!canManage}
+                          type={col.type === "date" ? "date" : "text"}
+                          className="border-slate-200 bg-white/60"
+                        />
+                      ) : text,
+                    };
+                  });
+                return (
+                  <AtldRowDetail
+                    title={c.name || "(chưa có tên)"}
+                    badges={<span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-[#005BAC] border border-blue-100">{c.role || "—"}</span>}
+                    onClose={() => setDetailCandId(null)}
+                    sections={[{ title: "Thông tin ứng viên", tone: "blue", fields }]}
+                  />
+                );
+              })()}
             </div>
           )}
 
