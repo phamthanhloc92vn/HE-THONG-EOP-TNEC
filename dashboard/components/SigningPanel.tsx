@@ -437,12 +437,13 @@ export default function SigningPanel() {
             1. Tiêu đề + đếm phiếu (trái)  ·  7 nút lập phiếu MỘT HÀNG (phải)
             2. Khoảng ngày  ·  cụm tab lọc loại phiếu  ·  ô tìm kiếm
           7 nút nằm trong lưới `grid-cols-7` nên bảy ô RỘNG BẰNG NHAU, chữ căn giữa
-          — thẳng hàng tuyệt đối thay vì mỗi nút một độ rộng theo nhãn. Dưới cỡ xl
-          lưới tự gập 4 + 3 / 2 cột để nhãn không bị ép vỡ.
+          — thẳng hàng tuyệt đối thay vì mỗi nút một độ rộng theo nhãn. Lưới
+          auto-fill (mỗi nút ≥ 9rem) tự xuống hàng theo bề ngang, nhãn không tràn;
+          chỉ từ 2xl mới chia 2 cột trái/phải, dưới đó xếp chồng.
           ⚠ Đừng đưa lại lưới 2 cột `[1fr_auto]` của bản cũ: nó chỉ chứa nổi 6 nút
           xếp 2 hàng, thêm nút thứ 7 là lệch cả hai hàng. */}
       <div className="space-y-3">
-        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_min(1040px,64%)] gap-x-4 gap-y-3 items-center">
+        <div className="grid grid-cols-1 2xl:grid-cols-[minmax(0,1fr)_min(1080px,64%)] gap-x-4 gap-y-3 items-center">
           <div className="min-w-0 flex flex-wrap items-end gap-x-5 gap-y-3">
             <div className="min-w-0">
               <h3 className={labelCls}>Phiếu trình ký hồ sơ / văn bản</h3>
@@ -457,28 +458,34 @@ export default function SigningPanel() {
 
             {/* Khoảng ngày lập phiếu — hai ô ngày chung một khung để đọc ra là MỘT
                 khoảng, `max`/`min` chéo nhau chặn luôn khoảng ngược đời. */}
-            <div className="flex items-center gap-1.5 bg-slate-100/50 border border-slate-200/60 rounded-xl px-2.5 py-1.5 shrink-0">
-              <Calendar size={14} className="text-slate-400 shrink-0" />
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Từ</span>
-              <input type="date" value={from} max={to || undefined}
-                onChange={(e) => setFrom(e.target.value)}
-                className="bg-transparent border-0 text-xs font-bold text-slate-700 outline-none cursor-pointer p-0" />
-              <span className="text-slate-300 font-bold">–</span>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Đến</span>
-              <input type="date" value={to} min={from || undefined}
-                onChange={(e) => setTo(e.target.value)}
-                className="bg-transparent border-0 text-xs font-bold text-slate-700 outline-none cursor-pointer p-0" />
+            {/* Điện thoại: khung trải hết bề ngang, mỗi cặp nhãn + ô ngày là một
+                cụm không tách rời — hẹp thì cả cụm "Đến" xuống dòng, không vỡ lẻ. */}
+            <div className="w-full sm:w-auto flex flex-wrap items-center gap-x-1.5 gap-y-1 bg-slate-100/50 border border-slate-200/60 rounded-xl px-2.5 py-1.5">
+              <span className="flex items-center gap-1.5">
+                <Calendar size={14} className="text-slate-400 shrink-0" />
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Từ</span>
+                <input type="date" value={from} max={to || undefined}
+                  onChange={(e) => setFrom(e.target.value)}
+                  className="bg-transparent border-0 text-xs font-bold text-slate-700 outline-none cursor-pointer p-0" />
+              </span>
+              <span className="hidden sm:inline text-slate-300 font-bold">–</span>
+              <span className="flex items-center gap-1.5">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Đến</span>
+                <input type="date" value={to} min={from || undefined}
+                  onChange={(e) => setTo(e.target.value)}
+                  className="bg-transparent border-0 text-xs font-bold text-slate-700 outline-none cursor-pointer p-0" />
+              </span>
               {(from || to) ? (
                 <button type="button" onClick={() => { setFrom(""); setTo(""); }}
                   title="Bỏ lọc theo ngày, xem tất cả"
-                  className="p-1 text-slate-400 hover:text-rose-500 hover:bg-slate-200 rounded-lg transition-all cursor-pointer">
+                  className="ml-auto sm:ml-0 p-1 text-slate-400 hover:text-rose-500 hover:bg-slate-200 rounded-lg transition-all cursor-pointer">
                   <X size={12} />
                 </button>
               ) : (
                 <button type="button"
                   onClick={() => { const b = tronThang(homNay()); setFrom(b.from); setTo(b.to); }}
                   title="Lọc nhanh trọn tháng này"
-                  className="px-2 py-0.5 text-[10px] font-bold text-slate-400 hover:text-blue-600 hover:bg-white rounded-lg transition-all cursor-pointer">
+                  className="ml-auto sm:ml-0 px-2 py-0.5 text-[10px] font-bold text-slate-400 hover:text-blue-600 hover:bg-white rounded-lg transition-all cursor-pointer">
                   Tháng này
                 </button>
               )}
@@ -488,7 +495,7 @@ export default function SigningPanel() {
 
           {/* Nhãn ngắn, câu giải thích đầy đủ nằm ở `title`. */}
           {canCreate && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-2">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2">
               {NUT_LAP_PHIEU.map((n) => (
                 <button key={n.loai} type="button" onClick={() => setCreating(n.loai)}
                   title={n.title}
@@ -500,12 +507,12 @@ export default function SigningPanel() {
             </div>
           )}
           {/* Không có quyền lập phiếu: giữ ô lưới trống để hàng 2 không nhảy lên. */}
-          {!canCreate && <div className="hidden xl:block" />}
+          {!canCreate && <div className="hidden 2xl:block" />}
           </div>
 
           {/* Hàng 2: cụm tab lọc (trái) và ô tìm kiếm (phải) CÙNG CHIỀU CAO (h-10),
               cùng khuôn cột với hàng 1 — ô tìm kiếm thẳng cột với 7 nút phía trên. */}
-          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_min(1040px,64%)] gap-x-4 gap-y-3 items-center">
+          <div className="grid grid-cols-1 2xl:grid-cols-[minmax(0,1fr)_min(1080px,64%)] gap-x-4 gap-y-3 items-center">
           {/* Tab lọc: quá hẹp thì cuộn ngang. */}
           <div className="flex items-center h-10 bg-slate-100/70 rounded-xl p-1 gap-1 min-w-0 max-w-full w-fit overflow-x-auto">
             {([
@@ -622,7 +629,7 @@ export default function SigningPanel() {
                           ? (r.du_an || r.hang_muc || "(chưa ghi dự án)")
                           : (r.ve_viec || r.noi_dung_trinh || "(chưa ghi nội dung)")}
                       </span>
-                      <span className="flex items-center gap-1.5 mt-0.5 min-w-0">
+                      <span className="flex items-center gap-1.5 mt-0.5 min-w-0 overflow-hidden">
                         <span className={`shrink-0 text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded ${LOAI_META[r.loai].chip}`}>
                           {LOAI_META[r.loai].short}
                         </span>
@@ -642,10 +649,12 @@ export default function SigningPanel() {
                             cột: bảng đã 7 cột, thêm nữa là vỡ ở màn hình hẹp. Trưởng
                             phòng thấy phiếu của cả phòng nên "ai lập" là thứ phải
                             đọc được ngay, không phải mở phiếu ra mới biết. */}
-                        <span className="shrink-0 flex items-center gap-1 text-[10px] font-medium text-slate-300">
-                          <span className="whitespace-nowrap">· {fmtNgayNgan(r.created_at)}</span>
+                        {/* min-w-0 (không shrink-0): màn hẹp thì tên người lập tự
+                            cắt "…" thay vì đẩy tràn sang cột Thao tác. */}
+                        <span className="min-w-0 flex items-center gap-1 text-[10px] font-medium text-slate-300">
+                          <span className="shrink-0 whitespace-nowrap">· {fmtNgayNgan(r.created_at)}</span>
                           {r.created_by_name && (
-                            <span className="max-w-[110px] truncate" title={r.created_by_name}>
+                            <span className="min-w-0 max-w-[110px] truncate" title={r.created_by_name}>
                               · {r.created_by_name}
                             </span>
                           )}
@@ -1502,16 +1511,18 @@ function DetailModal({ row, user, onClose, onEdit, onDone, onMailWarn }: {
             {row.ve_viec && <p className="text-xs font-semibold text-slate-700">{row.ve_viec}</p>}
             <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl divide-y divide-slate-200">
               {rowInfo.map(([k, v]) => (
-                <div key={k} className="flex gap-3 px-3.5 py-2">
-                  <span className="text-[11px] font-semibold text-slate-500 w-52 shrink-0">{k}</span>
+                // Điện thoại: nhãn nằm TRÊN giá trị (cột nhãn w-52 cố định chiếm
+                // gần hết bề ngang, giá trị bị ép tràn). Từ sm trở lên mới chia 2 cột.
+                <div key={k} className="flex flex-col sm:flex-row gap-0.5 sm:gap-3 px-3.5 py-2">
+                  <span className="text-[11px] font-semibold text-slate-500 sm:w-52 sm:shrink-0">{k}</span>
                   {/* whitespace-pre-line: phần thân tờ trình xuống dòng nhiều lần,
                       gộp hết thành một khối chữ thì người duyệt không đọc nổi. */}
-                  <span className="text-[11px] font-bold text-slate-800 flex-1 min-w-0 whitespace-pre-line">{v}</span>
+                  <span className="text-[11px] font-bold text-slate-800 flex-1 min-w-0 whitespace-pre-line [overflow-wrap:anywhere]">{v}</span>
                 </div>
               ))}
               {laChuyenTien ? (
-                <div className="flex gap-3 px-3.5 py-2.5 bg-emerald-50/70">
-                  <span className="text-[11px] font-extrabold text-emerald-900 w-52 shrink-0">
+                <div className="flex flex-col sm:flex-row gap-0.5 sm:gap-3 px-3.5 py-2.5 bg-emerald-50/70">
+                  <span className="text-[11px] font-extrabold text-emerald-900 sm:w-52 sm:shrink-0">
                     Số tiền đề nghị {laTamUng ? "tạm ứng" : "chuyển"}
                   </span>
                   <span className="text-xs font-extrabold text-emerald-900 flex-1">
@@ -1519,8 +1530,8 @@ function DetailModal({ row, user, onClose, onEdit, onDone, onMailWarn }: {
                   </span>
                 </div>
               ) : !laHopDong && !laToTrinh && !laPhieuYeuCau && !laDonDatHang && (
-                <div className="flex gap-3 px-3.5 py-2.5 bg-blue-50/70">
-                  <span className="text-[11px] font-extrabold text-blue-900 w-52 shrink-0">
+                <div className="flex flex-col sm:flex-row gap-0.5 sm:gap-3 px-3.5 py-2.5 bg-blue-50/70">
+                  <span className="text-[11px] font-extrabold text-blue-900 sm:w-52 sm:shrink-0">
                     Đề nghị thanh toán (A−B−C−D)
                   </span>
                   <span className="text-xs font-extrabold text-blue-900 flex-1">
@@ -1581,7 +1592,7 @@ function DetailModal({ row, user, onClose, onEdit, onDone, onMailWarn }: {
             <section className="space-y-2">
               <h5 className={labelCls}>Nội dung so sánh ({row.so_sanh.length} dòng)</h5>
               <div className="border border-slate-200/60 rounded-xl overflow-hidden">
-                <div className="grid grid-cols-[32px_1fr_1fr_1fr] gap-2 px-3 py-2 bg-slate-100/70">
+                <div className="grid grid-cols-[32px_repeat(3,minmax(0,1fr))] gap-2 px-3 py-2 bg-slate-100/70">
                   <span className={labelCls}>TT</span>
                   <span className={labelCls}>Nội dung</span>
                   <span className={labelCls}>Hợp đồng A-B</span>
@@ -1589,7 +1600,7 @@ function DetailModal({ row, user, onClose, onEdit, onDone, onMailWarn }: {
                 </div>
                 <div className="divide-y divide-slate-200/70">
                   {row.so_sanh.map((r, i) => (
-                    <div key={i} className="grid grid-cols-[32px_1fr_1fr_1fr] gap-2 px-3 py-2 items-start">
+                    <div key={i} className="grid grid-cols-[32px_repeat(3,minmax(0,1fr))] gap-2 px-3 py-2 items-start">
                       <span className="text-[11px] font-bold text-slate-400">{r.stt || `${String.fromCharCode(97 + i)})`}</span>
                       <span className="text-[11px] font-bold text-slate-700 break-words">{r.muc || "—"}</span>
                       {/* whitespace-pre-line: người lập xuống dòng trong ô thì
