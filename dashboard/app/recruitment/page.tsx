@@ -34,7 +34,6 @@ import {
   Loader2,
   ChevronDown,
   ChevronUp,
-  Send,
   RotateCcw,
   AlertCircle,
   Key,
@@ -76,7 +75,6 @@ type ScoringResult = {
   jd_requirements?: JdRequirements;
   cv_evidence?: CvEvidence;
   extracted_info: Record<string, string>;
-  submitted?: boolean;
   saved_db?: boolean;
   error?: string;
 };
@@ -108,23 +106,14 @@ const COLUMNS = [
 // ─── RESULT CARD SUBCOMPONENT ────────────────────────────────────────────────
 function ResultCard({
   result,
-  onSubmit,
   onSaveDb,
 }: {
   result: ScoringResult;
-  onSubmit: (r: ScoringResult) => Promise<void>;
   onSaveDb: (r: ScoringResult) => Promise<void>;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
   const [saving, setSaving] = useState(false);
   const c = scoreColor(result.score);
-
-  const handleSubmit = async () => {
-    setSubmitting(true);
-    await onSubmit(result);
-    setSubmitting(false);
-  };
 
   const handleSaveDb = async () => {
     setSaving(true);
@@ -240,27 +229,11 @@ function ResultCard({
               className="flex items-center gap-1 bg-blue-600 hover:bg-blue-700 text-white text-xs px-3 py-1.5 rounded-xl transition-all active:scale-95 disabled:opacity-50"
             >
               {saving ? <Loader2 size={12} className="animate-spin" /> : <Database size={12} />}
-              Lưu Database
+              Lưu CV
             </button>
           ) : (
             <span className="flex items-center gap-1 text-blue-600 text-xs font-medium px-2">
               <CheckCircle size={13} /> Đã lưu DB
-            </span>
-          )}
-
-          {/* Sheets Save Button */}
-          {!result.submitted ? (
-            <button
-              onClick={handleSubmit}
-              disabled={submitting}
-              className="flex items-center gap-1.5 bg-slate-700 hover:bg-slate-800 text-white text-xs px-3 py-1.5 rounded-xl transition-all active:scale-95 disabled:opacity-50"
-            >
-              {submitting ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />}
-              Ghi Sheets
-            </button>
-          ) : (
-            <span className="flex items-center gap-1 text-emerald-600 text-xs font-medium">
-              <CheckCircle size={13} /> Đã ghi Sheets
             </span>
           )}
         </div>
@@ -1133,9 +1106,8 @@ export default function RecruitmentPage() {
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // API & Webhook Configuration states
+  // API Configuration states
   const [apiKey, setApiKey] = useState("");
-  const [webhookUrl, setWebhookUrl] = useState("");
   const [model, setModel] = useState(DEFAULT_AI_MODEL);
   const [saved, setSaved] = useState(false);
 
@@ -1200,7 +1172,6 @@ export default function RecruitmentPage() {
   useEffect(() => {
     if (typeof window !== "undefined") {
       setApiKey(localStorage.getItem("openai_api_key") || "");
-      setWebhookUrl(localStorage.getItem("apps_script_url") || "");
       setModel(resolveModel(localStorage.getItem("openai_model")));
     }
   }, []);
@@ -1209,7 +1180,6 @@ export default function RecruitmentPage() {
     e.preventDefault();
     if (typeof window !== "undefined") {
       localStorage.setItem("openai_api_key", apiKey.trim());
-      localStorage.setItem("apps_script_url", webhookUrl.trim());
       localStorage.setItem("openai_model", model);
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
@@ -1265,7 +1235,6 @@ export default function RecruitmentPage() {
           missing_skills: [],
           summary: "",
           extracted_info: {},
-          submitted: false,
           saved_db: false,
           error: "Dung lượng file CV quá lớn (tối đa 4MB). Vui lòng nén file trước khi chấm."
         });
@@ -1314,7 +1283,6 @@ export default function RecruitmentPage() {
           jd_requirements: data.jd_requirements ?? undefined,
           cv_evidence: data.cv_evidence ?? undefined,
           extracted_info: data.extracted_info ?? {},
-          submitted: false,
           saved_db: false
         };
         newResults.push(r);
@@ -1323,7 +1291,7 @@ export default function RecruitmentPage() {
         newResults.push({
           file_name: item.file.name, score: 0, recommendation: "Error",
           trang_thai: "FAIL", matching_skills: [], missing_skills: [],
-          summary: "", extracted_info: {}, submitted: false, saved_db: false, error: msg,
+          summary: "", extracted_info: {}, saved_db: false, error: msg,
         });
       }
 
@@ -1334,30 +1302,6 @@ export default function RecruitmentPage() {
     newResults.sort((a, b) => b.score - a.score);
     setResults(newResults);
     setProcessing(false);
-  };
-
-  // Submit CV score to Google Sheets (legacy workflow supported)
-  const submitToSheets = async (result: ScoringResult) => {
-    try {
-      const customUrl = localStorage.getItem("apps_script_url");
-      const headers: Record<string, string> = { "Content-Type": "application/json" };
-      if (customUrl) {
-        headers["x-apps-script-url"] = customUrl;
-      }
-
-      const res = await apiFetch("/api/submit-to-sheets", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ extracted_info: result.extracted_info }),
-      });
-      const data = await res.json();
-      if (data.error) throw new Error(data.error);
-      setResults((prev) =>
-        prev.map((r) => r.file_name === result.file_name ? { ...r, submitted: true } : r)
-      );
-    } catch (e) {
-      alert("Lỗi ghi Sheets: " + (e instanceof Error ? e.message : String(e)));
-    }
   };
 
   // Save CV score to Supabase Database (new primary workflow)
@@ -1414,11 +1358,6 @@ export default function RecruitmentPage() {
     }
     const unsaved = results.filter((r) => !r.saved_db && !r.error);
     for (const r of unsaved) await saveToSupabase(r);
-  };
-
-  const submitAll = async () => {
-    const unsubmitted = results.filter((r) => !r.submitted && !r.error);
-    for (const r of unsubmitted) await submitToSheets(r);
   };
 
   const reset = () => { setFiles([]); setResults([]); setProgress({ done: 0, total: 0 }); };
@@ -3284,17 +3223,6 @@ export default function RecruitmentPage() {
                       </div>
 
                       <div className="space-y-1">
-                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Google Apps Script Webhook</label>
-                        <input
-                          type="text"
-                          value={webhookUrl}
-                          onChange={(e) => setWebhookUrl(e.target.value)}
-                          placeholder="https://script.google.com/macros/s/.../exec"
-                          className="w-full text-xs bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500/20 font-medium text-slate-700"
-                        />
-                      </div>
-
-                      <div className="space-y-1">
                         <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">ChatGPT Model</label>
                         <select
                           value={model}
@@ -3331,15 +3259,9 @@ export default function RecruitmentPage() {
                             onClick={saveAllToDb}
                             className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2.5 rounded-xl transition-all active:scale-95 shadow"
                           >
-                            <Database size={14} /> Lưu tất cả vào Database (Supabase)
+                            <Database size={14} /> Lưu tất cả CV vào hệ thống
                           </button>
                         )}
-                        <button
-                          onClick={submitAll}
-                          className="w-full flex items-center justify-center gap-2 bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold py-2 rounded-xl transition-all active:scale-95 shadow-sm"
-                        >
-                          <Send size={14} /> Ghi tất cả vào Google Sheets
-                        </button>
                         <button
                           onClick={reset}
                           className="w-full flex items-center justify-center gap-2 text-slate-400 hover:text-slate-600 text-xs font-semibold py-2 rounded-xl transition-colors"
@@ -3422,7 +3344,7 @@ export default function RecruitmentPage() {
                     </button>
                   </div>
                   {results.map((r) => (
-                    <ResultCard key={r.file_name} result={r} onSubmit={submitToSheets} onSaveDb={saveToSupabase} />
+                    <ResultCard key={r.file_name} result={r} onSaveDb={saveToSupabase} />
                   ))}
                 </div>
               )}
