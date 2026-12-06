@@ -1309,6 +1309,11 @@ export default function TaskManagementPage() {
   // chỉ là hiển thị, gọi thẳng API thì giao diện không cản được.
   const lockStartDate = !canManageTasks && !!editingTask?.start_date;
   const lockDueDate = !canManageTasks && !!editingTask?.due_date;
+  // Task tổng: tiến độ = Σ trọng số × tiến độ đầu mục (chỉ hiển thị, không ghi DB)
+  const shownProgress = (t: Task) =>
+    t.is_group ? groupProgress(tasks.filter(c => c.parent_id === t.id)) : t.progress;
+  const isGroupEdit = !!editingTask?.is_group;
+  const pv = editingTask && isGroupEdit ? shownProgress(editingTask) : editProgress;
 
   // ─── Tải công việc hoàn thành ra Excel ───
   // Lấy ĐÚNG những thẻ đang hiện ở cột "Đã hoàn thành" — tức là đã qua đủ bộ lọc
@@ -1780,9 +1785,9 @@ export default function TaskManagementPage() {
                                     <User size={10} className="opacity-70" /> {task.assignee}
                                   </span>
                                   <span className={`font-extrabold transition-colors duration-500 ${
-                                    task.progress >= 100 ? "text-emerald-600" : "text-slate-800"
+                                    shownProgress(task) >= 100 ? "text-emerald-600" : "text-slate-800"
                                   }`}>
-                                    {task.progress}%
+                                    {shownProgress(task)}%
                                   </span>
                                 </div>
 
@@ -1790,11 +1795,11 @@ export default function TaskManagementPage() {
                                 <div className="h-1.5 w-full bg-slate-200/70 rounded-full overflow-hidden">
                                   <div
                                     className={`h-full rounded-full transition-[width,background-color] duration-700 ease-out ${
-                                      task.progress >= 100
+                                      shownProgress(task) >= 100
                                         ? "bg-gradient-to-r from-emerald-400 to-emerald-500"
                                         : "bg-gradient-to-r from-blue-400 to-blue-500"
                                     }`}
-                                    style={{ width: `${Math.min(100, Math.max(0, task.progress || 0))}%` }}
+                                    style={{ width: `${Math.min(100, Math.max(0, shownProgress(task) || 0))}%` }}
                                   />
                                 </div>
 
@@ -2489,9 +2494,9 @@ export default function TaskManagementPage() {
                       <div className="absolute left-3 right-3 h-3.5 rounded-full bg-slate-200 overflow-hidden shadow-inner">
                         <div
                           className={`h-full rounded-full bg-gradient-to-r transition-[width] duration-150 ${
-                            editProgress >= 80 ? "from-emerald-500 to-emerald-600" : "from-amber-400 to-amber-500"
+                            pv >= 80 ? "from-emerald-500 to-emerald-600" : "from-amber-400 to-amber-500"
                           }`}
-                          style={{ width: `${editProgress}%` }}
+                          style={{ width: `${pv}%` }}
                         />
                       </div>
                       {/* Chấm mốc trên ray: 10 → 90 */}
@@ -2500,7 +2505,7 @@ export default function TaskManagementPage() {
                           <span
                             key={p}
                             className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-1 h-1 rounded-full ${
-                              editProgress >= p ? "bg-white/80" : "bg-slate-400"
+                              pv >= p ? "bg-white/80" : "bg-slate-400"
                             }`}
                             style={{ left: `${p}%` }}
                           />
@@ -2511,7 +2516,8 @@ export default function TaskManagementPage() {
                         min="0"
                         max="100"
                         step="10"
-                        value={editProgress}
+                        value={pv}
+                        disabled={isGroupEdit}
                         onChange={(e) => setEditProgress(Number(e.target.value))}
                         aria-label="Tiến độ công việc"
                         className={`relative w-full h-8 appearance-none bg-transparent cursor-pointer focus:outline-none
@@ -2522,9 +2528,9 @@ export default function TaskManagementPage() {
                           [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-white
                           [&::-moz-range-thumb]:border-4 [&::-moz-range-thumb]:border-solid [&::-moz-range-thumb]:shadow-md
                           focus-visible:[&::-webkit-slider-thumb]:ring-4 ${
-                          editProgress >= 80
+                          pv >= 80
                             ? "[&::-webkit-slider-thumb]:border-emerald-600 [&::-moz-range-thumb]:border-emerald-600 focus-visible:[&::-webkit-slider-thumb]:ring-emerald-500/30"
-                            : editProgress > 0
+                            : pv > 0
                               ? "[&::-webkit-slider-thumb]:border-amber-500 [&::-moz-range-thumb]:border-amber-500 focus-visible:[&::-webkit-slider-thumb]:ring-amber-500/30"
                               : "[&::-webkit-slider-thumb]:border-slate-400 [&::-moz-range-thumb]:border-slate-400 focus-visible:[&::-webkit-slider-thumb]:ring-slate-400/30"
                         }`}
@@ -2536,12 +2542,13 @@ export default function TaskManagementPage() {
                         <button
                           key={p}
                           type="button"
+                          disabled={isGroupEdit}
                           onClick={() => setEditProgress(p)}
                           className={`absolute top-0 -translate-x-1/2 text-[10px] leading-5 px-0.5 rounded cursor-pointer transition-colors ${
-                            editProgress === p
+                            pv === p
                               ? (p >= 80 ? "font-black text-emerald-600" : p > 0 ? "font-black text-amber-600" : "font-black text-slate-600")
-                              : editProgress > p
-                                ? (editProgress >= 80 ? "font-bold text-emerald-500 hover:text-emerald-700" : "font-bold text-amber-500 hover:text-amber-700")
+                              : pv > p
+                                ? (pv >= 80 ? "font-bold text-emerald-500 hover:text-emerald-700" : "font-bold text-amber-500 hover:text-amber-700")
                                 : "font-semibold text-slate-400 hover:text-slate-600"
                           }`}
                           style={{ left: `${p}%` }}
@@ -2555,8 +2562,8 @@ export default function TaskManagementPage() {
                       co giãn khi số đổi giữa 0% và 100% */}
                   <div className="h-8 flex items-center">
                     <span className={`w-16 text-center text-white font-black py-0.5 rounded-lg text-sm shadow-sm ${
-                      editProgress >= 80 ? "bg-emerald-600" : editProgress > 0 ? "bg-amber-500" : "bg-slate-400"
-                    }`}>{editProgress}%</span>
+                      pv >= 80 ? "bg-emerald-600" : pv > 0 ? "bg-amber-500" : "bg-slate-400"
+                    }`}>{pv}%</span>
                   </div>
                 </div>
               </div>
