@@ -1398,10 +1398,10 @@ export default function TaskManagementPage() {
 
         <main className="flex-1 p-8 space-y-6 overflow-y-auto">
           {/* Subheader Filters */}
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+          <div className="flex flex-col gap-3">
+            <div className="grid grid-cols-2 gap-2 w-full lg:grid lg:grid-cols-5 lg:gap-3">
               {/* Search */}
-              <div className="relative w-full sm:w-64">
+              <div className="relative col-span-2 lg:col-span-1 lg:min-w-0">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
                 <input
                   type="text"
@@ -1411,18 +1411,11 @@ export default function TaskManagementPage() {
                   className="w-full pl-9 pr-4 py-2 text-xs bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all shadow-sm"
                 />
               </div>
-              <button
-                onClick={fetchTasks}
-                className="flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-200 text-xs font-semibold text-slate-600 rounded-xl hover:bg-slate-50 transition-colors shadow-sm"
-              >
-                Tải lại
-              </button>
-
               {/* Lọc theo mức ưu tiên — hiện với MỌI tài khoản, kể cả người chỉ
                   thấy việc của riêng mình. Đổi viền/chữ theo mức đang chọn để
                   nhìn lướt là biết bảng đang lọc gì. */}
               <div
-                className={`flex items-center gap-2 bg-white px-3 py-2 border rounded-xl shadow-sm transition-colors ${
+                className={`col-span-2 lg:col-span-1 lg:min-w-0 flex items-center gap-2 bg-white px-3 py-2 border rounded-xl shadow-sm transition-colors ${
                   filterPriority === "Cao" ? "border-rose-300" :
                   filterPriority === "Trung bình" ? "border-amber-300" :
                   filterPriority === "Thấp" ? "border-emerald-300" :
@@ -1441,7 +1434,7 @@ export default function TaskManagementPage() {
                 <select
                   value={filterPriority}
                   onChange={(e) => setFilterPriority(e.target.value)}
-                  className={`text-xs bg-transparent outline-none font-semibold cursor-pointer ${
+                  className={`text-xs bg-transparent outline-none font-semibold cursor-pointer min-w-0 flex-1 truncate ${
                     filterPriority === "all" ? "text-slate-600" : "text-slate-800"
                   }`}
                 >
@@ -1455,7 +1448,7 @@ export default function TaskManagementPage() {
               {/* Lọc theo dự án — cũng hiện với MỌI tài khoản. Danh sách dựng từ
                   chính các việc đang có nên không phụ thuộc danh mục dự án. */}
               <div
-                className={`flex items-center gap-2 bg-white px-3 py-2 border rounded-xl shadow-sm transition-colors ${
+                className={`col-span-2 lg:col-span-1 lg:min-w-0 flex items-center gap-2 bg-white px-3 py-2 border rounded-xl shadow-sm transition-colors ${
                   filterProject === "all" ? "border-slate-200" : "border-blue-300"
                 }`}
               >
@@ -1463,7 +1456,7 @@ export default function TaskManagementPage() {
                 <select
                   value={filterProject}
                   onChange={(e) => setFilterProject(e.target.value)}
-                  className={`text-xs bg-transparent outline-none font-semibold cursor-pointer max-w-[190px] ${
+                  className={`text-xs bg-transparent outline-none font-semibold cursor-pointer min-w-0 flex-1 truncate max-w-none ${
                     filterProject === "all" ? "text-slate-600" : "text-slate-800"
                   }`}
                 >
@@ -1479,7 +1472,7 @@ export default function TaskManagementPage() {
                   ty. Người khác vốn chỉ thấy việc phòng mình, bày ra chỉ tổ rối. */}
               {seesAllDepartments && (
                 <>
-                  <div className="flex items-center gap-2 bg-white px-3 py-2 border border-slate-200 rounded-xl shadow-sm">
+                  <div className="flex items-center gap-2 bg-white px-3 py-2 border border-slate-200 rounded-xl shadow-sm lg:min-w-0">
                     <Filter size={13} className="text-slate-400" />
                     <select
                       value={filterDept}
@@ -1487,7 +1480,7 @@ export default function TaskManagementPage() {
                         setFilterDept(e.target.value);
                         if (e.target.value !== "all") setFilterBdh("all");
                       }}
-                      className="text-xs text-slate-600 bg-transparent outline-none font-semibold cursor-pointer"
+                      className="text-xs text-slate-600 bg-transparent outline-none font-semibold cursor-pointer min-w-0 flex-1 truncate"
                     >
                       <option value="all">Tất cả phòng ban</option>
                       {DEPARTMENTS.map(d => (
@@ -1496,7 +1489,7 @@ export default function TaskManagementPage() {
                     </select>
                   </div>
 
-                  <div className="flex items-center gap-2 bg-white px-3 py-2 border border-slate-200 rounded-xl shadow-sm">
+                  <div className="flex items-center gap-2 bg-white px-3 py-2 border border-slate-200 rounded-xl shadow-sm lg:min-w-0">
                     <Filter size={13} className="text-slate-400" />
                     <select
                       value={filterBdh}
@@ -1504,7 +1497,7 @@ export default function TaskManagementPage() {
                         setFilterBdh(e.target.value);
                         if (e.target.value !== "all") setFilterDept("all");
                       }}
-                      className="text-xs text-slate-600 bg-transparent outline-none font-semibold cursor-pointer"
+                      className="text-xs text-slate-600 bg-transparent outline-none font-semibold cursor-pointer min-w-0 flex-1 truncate"
                     >
                       <option value="all">Tất cả Ban điều hành</option>
                       {BDH_OPTIONS.map(bdh => (
@@ -1516,12 +1509,12 @@ export default function TaskManagementPage() {
               )}
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="grid grid-cols-2 gap-2 lg:grid lg:grid-cols-5 lg:gap-3">
             {/* Bộ lọc thời gian dạng nút gọn — bấm mới bung lịch chọn */}
-            <div className="relative">
+            <div className="relative col-span-2 lg:col-span-1">
               <button
                 onClick={() => setShowDateFilter(v => !v)}
-                className="flex items-center gap-2 bg-white border border-slate-200 hover:border-blue-300 hover:bg-blue-50/40 px-3 py-2 rounded-xl shadow-sm text-xs font-bold text-slate-700 transition-colors cursor-pointer"
+                className="flex items-center justify-between gap-2 w-full bg-white border border-slate-200 hover:border-blue-300 hover:bg-blue-50/40 px-3 py-2 rounded-xl shadow-sm text-xs font-bold text-slate-700 transition-colors cursor-pointer"
               >
                 <span>📅</span>
                 <span>
@@ -1577,6 +1570,7 @@ export default function TaskManagementPage() {
               )}
             </div>
 
+            <div className="contents">
             <button
               onClick={handleExportCompleted}
               disabled={loading || exportingDone || completedTasks.length === 0}
@@ -1585,7 +1579,7 @@ export default function TaskManagementPage() {
                   ? "Không có công việc hoàn thành nào trong danh sách đang lọc"
                   : `Tải ${completedTasks.length} công việc đã hoàn thành (theo bộ lọc hiện tại)`
               }
-              className="flex items-center gap-1.5 bg-white border border-emerald-200 hover:bg-emerald-50 text-emerald-700 text-xs font-bold px-4 py-2 rounded-xl transition-all active:scale-95 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
+              className="col-span-2 lg:col-span-1 flex items-center justify-center gap-1.5 w-full bg-white border border-emerald-200 hover:bg-emerald-50 text-emerald-700 text-xs font-bold px-4 py-2 rounded-xl transition-all active:scale-95 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
             >
               {exportingDone ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
               Tải công việc hoàn thành
@@ -1596,7 +1590,7 @@ export default function TaskManagementPage() {
                 onClick={() => setShowBulkDelete(true)}
                 disabled={loading || deletingTask || filteredTasks.length === 0}
                 title={`Chỉ Admin: xoá vĩnh viễn ${filteredTasks.length} công việc đang hiện (theo bộ lọc hiện tại)`}
-                className="flex items-center gap-1.5 bg-white border border-rose-500 text-rose-600 hover:bg-rose-50 text-xs font-bold px-4 py-2 rounded-xl transition-all active:scale-95 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
+                className="flex items-center justify-center gap-1.5 w-full bg-white border border-rose-500 text-rose-600 hover:bg-rose-50 text-xs font-bold px-4 py-2 rounded-xl transition-all active:scale-95 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
               >
                 <Trash2 size={14} /> Xóa task
               </button>
@@ -1610,17 +1604,18 @@ export default function TaskManagementPage() {
                 setNewStatus("planning");
                 setIsModalOpen(true);
               }}
-              className="flex items-center gap-1.5 bg-[#005BAC] hover:bg-blue-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition-all active:scale-95 shadow-md shadow-blue-600/10 cursor-pointer"
+              className={`flex items-center justify-center gap-1.5 w-full bg-[#005BAC] hover:bg-blue-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition-all active:scale-95 shadow-md shadow-blue-600/10 cursor-pointer ${currentUser?.isAdmin ? "" : "col-span-2 lg:col-auto"}`}
             >
               <Plus size={14} /> Thêm công việc
             </button>
             {/* Sang trang KPI Công việc (app/tasks/kpi). Phạm vi xem bên đó khớp bảng này. */}
             <Link
               href="/tasks/kpi"
-              className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-indigo-600 bg-indigo-500/10 border border-indigo-500/40 rounded-xl hover:bg-indigo-500/20 transition-all active:scale-95"
+              className="col-span-2 lg:col-span-1 flex items-center justify-center gap-1.5 w-full px-4 py-2 text-xs font-bold text-indigo-600 bg-indigo-500/10 border border-indigo-500/40 rounded-xl hover:bg-indigo-500/20 transition-all active:scale-95"
             >
               <Target size={14} /> Xem KPI công việc
             </Link>
+            </div>
             </div>
           </div>
 
