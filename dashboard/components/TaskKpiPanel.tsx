@@ -169,7 +169,7 @@ export default function TaskKpiPanel({ task, allTasks, employees, canManage, onC
   const showGroupBlock = !task.parent_id && (isGroup || canManage);
 
   return (
-    <div className="px-6 pb-4 space-y-3">
+    <div className="px-4 sm:px-6 pb-4 space-y-3">
       <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-3 text-xs">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-600">
           <span className="font-bold text-slate-800">KPI</span>
@@ -198,7 +198,38 @@ export default function TaskKpiPanel({ task, allTasks, employees, canManage, onC
               )}
             </div>
             {children.length > 0 && (
-              <table className="w-full">
+              <div className="sm:hidden space-y-2">
+                {children.map(c => {
+                  const done = c.status === "completed";
+                  const p = done ? 100 : Number(c.progress) || 0;
+                  return (
+                    <div key={c.id} className={`p-2.5 rounded-lg border border-slate-200/70 space-y-1.5 ${done ? "bg-emerald-500/5" : ""}`}>
+                      <div className="flex items-start justify-between gap-2">
+                        <span className={`font-medium ${done ? "text-emerald-600" : "text-slate-800"}`}>
+                          {done && <CheckCircle2 size={12} className="inline mr-1 -mt-0.5" />}{c.title}
+                        </span>
+                        <span className={`shrink-0 px-2 py-0.5 rounded-full border text-[10px] font-bold whitespace-nowrap ${STATUS_BADGE[c.status] || STATUS_BADGE.planning}`}>
+                          {STATUS_LABEL[c.status] || c.status}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-slate-500">
+                        <span>{c.assignee}</span>
+                        <span className="tabular-nums">Hạn {fmt(c.due_date)}</span>
+                        <span className="tabular-nums">Trọng số {c.kpi_weight ?? 0}%</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1 h-1.5 rounded-full bg-slate-200/70 overflow-hidden">
+                          <div className={`h-full rounded-full ${p >= 100 ? "bg-emerald-500" : "bg-blue-500"}`} style={{ width: `${Math.min(100, p)}%` }} />
+                        </div>
+                        <span className={`tabular-nums font-bold ${p >= 100 ? "text-emerald-600" : ""}`}>{p}%</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {children.length > 0 && (
+              <table className="w-full hidden sm:table">
                 <thead className="text-left text-[10px] text-slate-500">
                   <tr><th className="py-1">Đầu mục</th><th>Người làm</th><th>Deadline</th><th className="text-right">Trọng số</th><th className="pl-3">Trạng thái</th><th className="text-right">Tiến độ</th></tr>
                 </thead>
@@ -235,9 +266,9 @@ export default function TaskKpiPanel({ task, allTasks, employees, canManage, onC
             )}
 
             {canManage && totalWeight < 100 && (
-              <div className="grid grid-cols-[1fr_160px_130px_80px_auto] gap-2 items-center">
+              <div className="grid grid-cols-2 sm:grid-cols-[1fr_160px_130px_80px_auto] gap-2 items-center">
                 <input value={subTitle} onChange={e => setSubTitle(e.target.value)} placeholder="Tên đầu mục"
-                  className="px-2 py-1.5 bg-white border border-slate-200 rounded-lg outline-none" />
+                  className="col-span-2 sm:col-span-1 px-2 py-1.5 bg-white border border-slate-200 rounded-lg outline-none" />
                 {/* Ô chọn người làm — dựng y ô "Người nhận" ở form Tạo task (app/tasks/page.tsx). */}
                 <div className="relative" ref={pickerRef}>
                   <div className="flex items-center gap-1.5 px-2 py-1.5 bg-white border border-slate-200 rounded-lg focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500/40">
