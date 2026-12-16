@@ -25,6 +25,8 @@ export type PayrollSettings = {
   fuel_mid: number; phone_mid: number;
   fuel_junior: number; phone_junior: number;
   fuel_staff: number; phone_staff: number;
+  // Migration 170: người thử việc/CTV có hưởng xăng + điện thoại không (cơm không đổi)
+  probation_allowances: boolean;
 };
 export const PAYROLL_SETTINGS_DEFAULT: PayrollSettings = {
   standard_workdays: 26,
@@ -46,6 +48,7 @@ export const PAYROLL_SETTINGS_DEFAULT: PayrollSettings = {
   fuel_mid: 100_000, phone_mid: 100_000,
   fuel_junior: 100_000, phone_junior: 100_000,
   fuel_staff: 100_000, phone_staff: 100_000,
+  probation_allowances: true,
 };
 
 // 4 cấp phụ cấp xăng/ĐT (user chốt 14/11/2026), gom từ 5 cấp của getEmployeeLevel (app/cb/page.tsx, dùng chung Phúc lợi)
@@ -63,8 +66,9 @@ export function allowanceTier(levelLabel: string): AllowanceTier {
   return "staff";
 }
 // officeDays = ngày ăn: có mặt VP (không tính OL, phép, lễ, công tác); nửa buổi làm + nửa buổi phép = 1
-export function computeAllowances(st: PayrollSettings, tier: AllowanceTier, officeDays: number) {
-  return { lunch: Math.round(st.lunch_per_day * officeDays), fuel: st[`fuel_${tier}`], phone: st[`phone_${tier}`] };
+export function computeAllowances(st: PayrollSettings, tier: AllowanceTier, officeDays: number, probation = false) {
+  const noFuelPhone = probation && !st.probation_allowances;
+  return { lunch: Math.round(st.lunch_per_day * officeDays), fuel: noFuelPhone ? 0 : st[`fuel_${tier}`], phone: noFuelPhone ? 0 : st[`phone_${tier}`] };
 }
 
 export function progressiveTax(taxable: number, brackets: TaxBracket[]): number {
@@ -92,24 +96,33 @@ export type PayslipInput = {
   backPay: number;           // Truy lĩnh
   clawback: number;          // Truy thu
   kpiBonus?: number;         // Có = người phòng KPI: thưởng KPI THAY HQCV, không chia theo công
+  flatTax?: boolean;         // true = khấu trừ 10% (thử việc / cộng tác viên), không dùng biểu lũy tiến
+  payRate?: number;          // Tỷ lệ hưởng lương thử việc 0..1 (mặc định 1): nhân vào lương CB + thưởng đã theo công, không nhân phụ cấp
 };
+
+// Thử việc / cộng tác viên (không ký HĐLĐ từ 3 tháng): khấu trừ 10% trên thu nhập chịu thuế,
+// không giảm trừ gia cảnh, không lũy tiến (infographic Thuế TNCN 2027, mục III.3).
+const FLAT_TAX_RATE = 0.1;
+export const isFlatTaxContract = (type?: string | null) =>
+  /thu viec|cong tac vien/.test((type || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase());
 
 export function computePayslip(i: PayslipInput, st: PayrollSettings = PAYROLL_SETTINGS_DEFAULT) {
   const std = st.standard_workdays;
-  const basePay = Math.round((i.baseSalary / std) * i.workdays);
-  const bonusPay = i.kpiBonus !== undefined
+  const rate = i.payRate ?? 1;
+  const basePay = Math.round((i.baseSalary / std) * i.workdays * rate);
+  const bonusPay = Math.round((i.kpiBonus !== undefined
     ? i.kpiBonus
-    : Math.round((i.performanceBonus / std) * Math.min(i.workdays, std));
+    : (i.performanceBonus / std) * Math.min(i.workdays, std)) * rate);
   const allowances = i.lunch + i.fuel + i.phone;
   const gross = basePay + bonusPay + allowances + i.otTaxFree + i.otTaxable + i.backPay;
   const bhxh = Math.round(i.baseSalary * st.bhxh_rate);
   const bhyt = Math.round(i.baseSalary * st.bhyt_rate);
   const bhtn = Math.round(i.baseSalary * st.bhtn_rate);
   const insurance = bhxh + bhyt + bhtn;
-  const selfDeduction = st.self_deduction;
-  const dependentDeduction = i.dependents * st.dependent_deduction;
-  const taxable = Math.max(0, gross - insurance - selfDeduction - dependentDeduction - i.lunch - i.otTaxFree);
-  const tax = progressiveTax(taxable, st.tax_brackets);
+  const selfDeduction = i.flatTax ? 0 : st.self_deduction;
+  const dependentDeduction = i.flatTax ? 0 : i.dependents * st.dependent_deduction;
+  const taxable = Math.max(0, gross - (i.flatTax ? 0 : insurance) - selfDeduction - dependentDeduction - i.lunch - i.otTaxFree);
+  const tax = i.flatTax ? Math.round(taxable * FLAT_TAX_RATE) : progressiveTax(taxable, st.tax_brackets);
   const deductions = insurance + tax + i.clawback;
   return { basePay, bonusPay, allowances, gross, bhxh, bhyt, bhtn, insurance, selfDeduction, dependentDeduction, taxable, tax, deductions, net: gross - deductions };
 }

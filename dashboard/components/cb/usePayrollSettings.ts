@@ -27,6 +27,7 @@ export function usePayrollSettings(enabled: boolean) {
         fuel_mid: num("fuel_mid") as number, phone_mid: num("phone_mid") as number,
         fuel_junior: num("fuel_junior") as number, phone_junior: num("phone_junior") as number,
         fuel_staff: num("fuel_staff") as number, phone_staff: num("phone_staff") as number,
+        probation_allowances: data.probation_allowances !== false,
       });
     });
   }, [enabled]);

@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { computeKpiBonus, KpiConfig, PayrollSettings } from "@/lib/payroll";
 import { usePayrollKpi } from "./usePayrollKpi";
+import { usePayrollProbation } from "./usePayrollProbation";
 import {
   ContractLite, EmployeeLite, TimesheetRow, buildLine, mergeDepartments, pickContract, plain, vnd,
   PayslipMailButton, PayslipPreview, PayslipSendAllButton, toView, usePayslipManual, usePayslipSender,
@@ -32,6 +33,7 @@ export default function PayrollKpiTab({ month, rows, contracts, departments, emp
   const [saving, setSaving] = useState(false);
   const [previewCode, setPreviewCode] = useState<string | null>(null);
   const { manual } = usePayslipManual(month);
+  const probationPct = usePayrollProbation();
   const sender = usePayslipSender({ month, settings, smtpConfig, onNeedSmtp, notify, askConfirm });
 
   const deptOptions = useMemo(
@@ -44,9 +46,9 @@ export default function PayrollKpiTab({ month, rows, contracts, departments, emp
     .map(r => {
       const base = pickContract(contracts, r.employeeCode, r.name)?.base_salary_insurance || 0;
       const e = entries[r.employeeCode] || { target: 0, actual: 0 };
-      const slip = buildLine(r, { contracts, employees, levelOf, settings, manual, kpiConfig: config, kpiEntries: entries });
+      const slip = buildLine(r, { contracts, employees, levelOf, settings, manual, kpiConfig: config, kpiEntries: entries, probationPct });
       return { row: r, base, ...e, kpi: base && e.target ? computeKpiBonus(base, e.target, e.actual, config) : null, slip };
-    }), [rows, contracts, entries, config, employees, levelOf, settings, manual]);
+    }), [rows, contracts, entries, config, employees, levelOf, settings, manual, probationPct]);
   const visible = lines.filter(l => (!dept || (l.row.department || "Chưa xếp phòng") === dept) && (!search.trim() || plain(l.row.name).includes(plain(search.trim()))));
   const visibleSlips = visible.map(l => l.slip).filter(s => s.slip);
   const total = visible.reduce((s, l) => s + (l.kpi?.total || 0), 0);

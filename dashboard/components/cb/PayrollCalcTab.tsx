@@ -6,14 +6,15 @@ import { useEffect, useMemo, useState } from "react";
 import ExcelJS from "exceljs";
 import { supabase } from "@/lib/supabase";
 import { apiFetch } from "@/lib/apiClient";
-import { allowanceTier, computeAllowances, computeKpiBonus, computePayslip, KpiConfig, KpiLevel, Payslip, PayslipInput, PayrollSettings } from "@/lib/payroll";
+import { allowanceTier, computeAllowances, computeKpiBonus, computePayslip, isFlatTaxContract, KpiConfig, KpiLevel, Payslip, PayslipInput, PayrollSettings } from "@/lib/payroll";
 import { KpiEntry, usePayrollKpi } from "./usePayrollKpi";
+import { codeKey, usePayrollProbation } from "./usePayrollProbation";
 import { payslipRows, payslipPdfDoc, payslipPassword, PayslipView } from "@/lib/payslip";
 
 export type TimesheetRow = { employeeCode: string; name: string; department: string; days: string[]; vanPhong: number; tongNgayCong: number; ngayAn: number };
 export type ContractLite = {
   id: string; employee_code?: string; employee_name?: string; contract_number: string; sign_date: string;
-  base_salary_insurance?: number | null; performance_bonus?: number | null; dependents?: number | null;
+  base_salary_insurance?: number | null; performance_bonus?: number | null; dependents?: number | null; type?: string | null;
   employees?: { name: string; role?: string };
 };
 type Manual = Pick<PayslipInput, "otTaxFree" | "otTaxable" | "backPay" | "clawback" | "dependents">;
@@ -37,7 +38,7 @@ const norm = (s?: string) => (s || "").toString().trim().toLowerCase();
 // Tìm tên không dấu: "loc" khớp "Lộc"
 export const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase();
 
-export const toView = (l: Line, month: string, settings: PayrollSettings): PayslipView => ({ name: l.name, role: l.role, department: l.department, month, input: l.input!, slip: l.slip!, kpiLevel: l.kpi?.level ?? undefined, settings });
+export const toView = (l: Line, month: string, settings: PayrollSettings): PayslipView => ({ name: l.name, role: l.role, department: l.department, month, input: l.input!, slip: l.slip!, kpiLevel: l.kpi?.level ?? undefined, contractType: l.contract?.type, settings });
 
 // pdfmake chỉ nạp khi cần (giống MembersTab), font Roboto kèm sẵn đủ dấu tiếng Việt
 async function createPayslipPdf(l: Line, month: string, settings: PayrollSettings) {
@@ -48,6 +49,13 @@ async function createPayslipPdf(l: Line, month: string, settings: PayrollSetting
 }
 
 // Ưu tiên HĐLĐ thật (có số + ngày ký), giống tab Hồ sơ > Hợp đồng
+// Nhãn loại hợp đồng: thử việc/CTV (khấu trừ 10%) màu cam, còn lại "Chính thức" màu xanh lá
+export const ContractBadge = ({ flat, type }: { flat?: boolean; type?: string | null }) => (
+  <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${flat ? "bg-amber-100 text-amber-700" : "bg-emerald-100 text-emerald-700"}`}>
+    {flat ? type || "Thử việc" : "Chính thức"}
+  </span>
+);
+
 export const pickContract = (contracts: ContractLite[], code: string, name: string) => {
   const real = (c: ContractLite) => !!c.contract_number && !c.contract_number.startsWith("IMPORT-");
   const list = contracts.filter(c => (code && norm(c.employee_code) === norm(code)) || norm(c.employee_name) === norm(name));
@@ -60,18 +68,21 @@ const holidayDays = (days: string[]) => days.reduce((s, t) => s + (t === "L" ? 1
 export function buildLine(r: TimesheetRow, c: {
   contracts: ContractLite[]; employees: EmployeeLite[]; levelOf: (role: string) => string; settings: PayrollSettings;
   manual: Record<string, Partial<Manual>>; kpiConfig: KpiConfig; kpiEntries: Record<string, KpiEntry>;
+  probationPct: Record<string, number>;
 }): Line {
   const contract = pickContract(c.contracts, r.employeeCode, r.name);
   const emp = c.employees.find(e => (r.employeeCode && norm(e.employee_code) === norm(r.employeeCode))) || c.employees.find(e => norm(e.name) === norm(r.name));
   const base = { code: r.employeeCode, name: r.name, department: r.department || "Chưa xếp phòng", role: emp?.role || contract?.employees?.role || "", contract, email: emp?.email || "", cccd: emp?.cccd || "" };
   if (!contract?.base_salary_insurance) return base;
   const m = c.manual[r.employeeCode] || {};
+  const flatTax = isFlatTaxContract(contract.type);
   const input: PayslipInput = {
     baseSalary: contract.base_salary_insurance, performanceBonus: contract.performance_bonus || 0,
     workdays: r.tongNgayCong, holidays: holidayDays(r.days),
     // Cơm theo ngày ăn (có mặt VP, không tính OL, nửa buổi + phép nửa buổi = 1); xăng/ĐT cố định theo cấp của chức vụ hiện tại
-    ...computeAllowances(c.settings, allowanceTier(c.levelOf(base.role)), r.ngayAn),
+    ...computeAllowances(c.settings, allowanceTier(c.levelOf(base.role)), r.ngayAn, flatTax),
     dependents: m.dependents ?? contract.dependents ?? 0,
+    flatTax, payRate: flatTax ? (c.probationPct[codeKey(r.employeeCode)] ?? 100) / 100 : 1,
     otTaxFree: m.otTaxFree || 0, otTaxable: m.otTaxable || 0, backPay: m.backPay || 0, clawback: m.clawback || 0,
   };
   // Phòng hưởng KPI: thưởng KPI (tab Lương theo KPI) THAY HQCV; chưa nhập KPI -> 0
@@ -202,7 +213,7 @@ export function PayslipPreview({ view, onClose, onPdf }: { view: PayslipView; on
     <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100">
-          <span className="font-heading font-extrabold text-sm text-slate-800">Phiếu lương — {view.name}</span>
+          <span className="font-heading font-extrabold text-sm text-slate-800">Phiếu lương — {view.name} <ContractBadge flat={view.input.flatTax} type={view.contractType} /></span>
           <div className="flex items-center gap-2 text-xs font-bold">
             <button onClick={onPdf} className="px-3 py-1.5 rounded-lg border border-[#005BAC] text-[#005BAC] hover:bg-blue-50 cursor-pointer">Tải PDF</button>
             <button onClick={onClose} className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer">Đóng</button>
@@ -248,10 +259,11 @@ export default function PayrollCalcTab({ month, rows, contracts, levelOf, employ
   const [saving, setSaving] = useState(false);
   const [previewCode, setPreviewCode] = useState<string | null>(null);
   const { config: kpiConfig, entries: kpiEntries } = usePayrollKpi(month);
+  const probationPct = usePayrollProbation();
   const sender = usePayslipSender({ month, settings, smtpConfig, onNeedSmtp, notify, askConfirm });
 
   const lines: Line[] = useMemo(
-    () => rows.map(r => buildLine(r, { contracts, employees, levelOf, settings, manual, kpiConfig, kpiEntries })),
+    () => rows.map(r => buildLine(r, { contracts, employees, levelOf, settings, manual, kpiConfig, kpiEntries, probationPct })),
     [rows, contracts, levelOf, manual, employees, kpiConfig, kpiEntries, settings]
   );
 
@@ -392,7 +404,7 @@ export default function PayrollCalcTab({ month, rows, contracts, levelOf, employ
                     ) : (
                       <div className="font-bold text-slate-800">{l.name}</div>
                     )}
-                    <div className="text-[10px] text-slate-400">{l.department}</div>
+                    <div className="text-[10px] text-slate-400">{l.department} {l.input && <ContractBadge flat={l.input.flatTax} type={l.contract?.type} />}</div>
                   </td>
                   {!s || !i ? (
                     <td colSpan={MANUAL_FIELDS.length + 10} className="py-2.5 px-2 text-amber-600 text-[11px]">

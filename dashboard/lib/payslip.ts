@@ -3,7 +3,7 @@ import type { Payslip, PayslipInput } from "@/lib/payroll";
 import type { PayrollSettings } from "@/lib/payroll";
 
 // kpiLevel: người phòng KPI — dòng thưởng ghi "Thưởng KPI" thay "Thưởng HQCV"
-export type PayslipView = { name: string; role: string; department: string; month: string; input: PayslipInput; slip: Payslip; kpiLevel?: string | null; settings: PayrollSettings };
+export type PayslipView = { name: string; role: string; department: string; month: string; input: PayslipInput; slip: Payslip; kpiLevel?: string | null; contractType?: string | null; settings: PayrollSettings };
 // kind: title/sub = tiêu đề phải, h = tiêu đề mục, info = thông tin cá nhân, band = dải xanh,
 //       b = đậm, r = dòng con đỏ nghiêng, net = thực lĩnh
 export type PayslipRowKind = "title" | "sub" | "h" | "info" | "band" | "b" | "r" | "net" | "";
@@ -16,6 +16,7 @@ export function payslipRows(v: PayslipView): PayslipRow[] {
   const isKpi = i.kpiBonus !== undefined;
   const st = v.settings;
   const pct = (r: number) => `${+(r * 100).toFixed(2)}%`;
+  const rateNote = i.payRate !== undefined && i.payRate < 1 ? ` (hưởng ${pct(i.payRate)})` : "";
   return [
     ["PHIẾU LƯƠNG NHÂN VIÊN", "", "title"],
     [`Tháng ${v.month}`, "", "sub"],
@@ -26,8 +27,8 @@ export function payslipRows(v: PayslipView): PayslipRow[] {
     [`II, CHI TIẾT LƯƠNG THÁNG ${mm}:`, "", "h"],
     ["Khoản mục", "Số tiền", "band"],
     ["Các khoản thu nhập:", "", "b"],
-    [`   1. Lương cơ bản T${mm}`, s.basePay, ""],
-    [isKpi ? `   2. Thưởng KPI T${mm}` : `   2. Thưởng hiệu quả công việc T${mm}`, s.bonusPay, ""],
+    [`   1. Lương cơ bản T${mm}${rateNote}`, s.basePay, ""],
+    [(isKpi ? `   2. Thưởng KPI T${mm}` : `   2. Thưởng hiệu quả công việc T${mm}`) + rateNote, s.bonusPay, ""],
     ["Trong đó: Các PC", s.allowances, ""],
     ["        2.1 PC Tiền ăn", i.lunch, ""],
     ["        2.2 PC xăng xe", i.fuel, ""],
@@ -40,11 +41,11 @@ export function payslipRows(v: PayslipView): PayslipRow[] {
     [`      6.1 BHXH (${pct(st.bhxh_rate)})`, s.bhxh, "r"],
     [`      6.2 BHYT (${pct(st.bhyt_rate)})`, s.bhyt, "r"],
     [`      6.3 BHTN (${pct(st.bhtn_rate)})`, s.bhtn, "r"],
-    [`7  Thuế TNCN phát sinh T${mm}`, s.tax, "b"],
+    [i.flatTax ? `7  Thuế TNCN phát sinh T${mm} (trừ 10% theo quy định NN)` : `7  Thuế TNCN phát sinh T${mm}`, s.tax, "b"],
     ["    7.1 Giảm trừ bản thân", s.selfDeduction, "r"],
     ["    7.2 Giảm trừ gia cảnh", s.dependentDeduction, "r"],
     ["    7.3 Giảm trừ tiền ăn", i.lunch, "r"],
-    ["    7.4 Thu nhập tính thuế: (1) – mục 6 – mục 7.1 – mục 7.2 – mục 7.3", s.taxable, "r"],
+    [i.flatTax ? "    7.4 Thu nhập chịu thuế (khấu trừ 10%): (1) – mục 7.3" : "    7.4 Thu nhập tính thuế: (1) – mục 6 – mục 7.1 – mục 7.2 – mục 7.3", s.taxable, "r"],
     ["8  Truy thu", i.clawback, ""],
     ["TỔNG KHẤU TRỪ (2)", s.deductions, "band"],
     ["THỰC LĨNH (1) – (2)", s.net, "net"],

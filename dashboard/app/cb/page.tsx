@@ -22,7 +22,7 @@ import { useNoticeBox, usePromptBox } from "@/components/ConfirmDialog";
 import GpsCheckinList from "./GpsCheckinList";
 import PayrollCalcTab from "@/components/cb/PayrollCalcTab";
 import PayrollKpiTab from "@/components/cb/PayrollKpiTab";
-import { allowanceTier, computeAllowances, computePayslip } from "@/lib/payroll";
+import { allowanceTier, computeAllowances, computePayslip, isFlatTaxContract } from "@/lib/payroll";
 import PayrollSettingsTab from "@/components/cb/PayrollSettingsTab";
 import { usePayrollSettings } from "@/components/cb/usePayrollSettings";
 import {
@@ -4953,7 +4953,7 @@ export default function CBPage() {
     const { lunch, fuel: gas, phone } = computeAllowances(payrollSettings, allowanceTier(getEmployeeLevel(emp.role)), std);
     const total = base ? computePayslip({
       baseSalary: base, performanceBonus: c?.performance_bonus || 0, workdays: std, holidays: 0,
-      lunch, fuel: gas, phone, dependents: c?.dependents || 0, otTaxFree: 0, otTaxable: 0, backPay: 0, clawback: 0,
+      lunch, fuel: gas, phone, dependents: c?.dependents || 0, flatTax: isFlatTaxContract(c?.type), otTaxFree: 0, otTaxable: 0, backPay: 0, clawback: 0,
     }, payrollSettings).net : 0;
     return { id: emp.id, name: emp.name, base, insurance: base, phone, lunch, gas, total };
   };
@@ -7764,7 +7764,7 @@ export default function CBPage() {
               )}
 
               {activeSubTab === "payroll_settings" && (
-                <PayrollSettingsTab key={JSON.stringify(payrollSettings)} settings={payrollSettings} onSaved={setPayrollSettings} notify={notify} />
+                <PayrollSettingsTab key={JSON.stringify(payrollSettings)} settings={payrollSettings} employees={employees} contracts={contracts} departments={deptLists.all} onSaved={setPayrollSettings} notify={notify} />
               )}
 
               {activeSubTab === "insurance" && (
