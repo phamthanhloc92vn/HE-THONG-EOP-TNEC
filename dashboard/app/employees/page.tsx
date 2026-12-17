@@ -786,6 +786,18 @@ export default function EmployeeManagementPage() {
         .eq("id", id);
 
       if (error) throw error;
+
+      // Ghi chú (NV mới / Kiêm nhiệm / Nghỉ việc) đồng bộ sang các hợp đồng của
+      // nhân viên này ở module C&B > Hợp đồng nhân sự.
+      // Đổi Trạng thái sang "NV Nghỉ việc" cũng đánh dấu hợp đồng là nghỉ việc.
+      const resignedStatus = field === "status" && value.toLowerCase().includes("nghỉ việc");
+      if (field === "notes" || resignedStatus) {
+        const { error: syncError } = await supabase
+          .from("contracts")
+          .update({ notes: resignedStatus ? "NV Nghỉ việc" : (value || null) })
+          .eq("employee_id", id);
+        if (syncError) console.error("Lỗi đồng bộ ghi chú sang hợp đồng:", syncError);
+      }
     } catch (err) {
       console.error("Lỗi khi cập nhật thông tin nhân sự:", err);
       notify("Lỗi khi cập nhật thông tin nhân viên!", "error");

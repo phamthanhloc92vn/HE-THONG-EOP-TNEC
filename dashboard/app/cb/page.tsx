@@ -20,6 +20,7 @@ import {
 import { isResignedRow } from "@/lib/resigned";
 import { useNoticeBox, usePromptBox } from "@/components/ConfirmDialog";
 import GpsCheckinList from "./GpsCheckinList";
+import AtldRowDetail from "@/components/atld/AtldRowDetail";
 import PayrollCalcTab from "@/components/cb/PayrollCalcTab";
 import PayrollKpiTab from "@/components/cb/PayrollKpiTab";
 import { allowanceTier, computeAllowances, computePayslip, isFlatTaxContract } from "@/lib/payroll";
@@ -705,6 +706,26 @@ export default function CBPage() {
   const [showSingleContractModal, setShowSingleContractModal] = useState(false);
   const [savingContracts, setSavingContracts] = useState(false);
   const [syncingProbation, setSyncingProbation] = useState(false);
+  // Popup chi tiết hợp đồng (bấm tên nhân viên) + ghim 3 cột đầu (STT/Mã NV/Họ tên).
+  // Bảng dùng table-auto nên đo offsetWidth thật để tính `left` (cùng cách trang Nhân viên).
+  const [contractDetailId, setContractDetailId] = useState<string | null>(null);
+  const contractTableRef = useRef<HTMLTableElement>(null);
+  const [contractFrozenLefts, setContractFrozenLefts] = useState<number[]>([0, 0, 0]);
+  useEffect(() => {
+    const el = contractTableRef.current;
+    if (!el) return;
+    const measure = () => {
+      const ths = el.querySelectorAll("thead th");
+      if (ths.length < 3) return;
+      const w0 = (ths[0] as HTMLElement).offsetWidth;
+      const w1 = (ths[1] as HTMLElement).offsetWidth;
+      setContractFrozenLefts(prev => (prev[1] === w0 && prev[2] === w0 + w1 ? prev : [0, w0, w0 + w1]));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [activeTab, loadingContracts]);
   const [showAiSettingsModal, setShowAiSettingsModal] = useState(false);
   const [selectedAiModel, setSelectedAiModel] = useState(DEFAULT_AI_MODEL);
   const [selectedAiApiKey, setSelectedAiApiKey] = useState("");
@@ -3196,6 +3217,14 @@ export default function CBPage() {
     });
   };
 
+  // Ghi chú trên hợp đồng đồng bộ ngược về cột "Ghi chú" của Danh sách nhân viên
+  // (chiều ngược lại do employees/page.tsx handleUpdateEmployeeField đảm nhiệm).
+  const syncNoteToEmployee = async (empId: string | undefined, notes?: string) => {
+    if (!empId) return;
+    const { error } = await supabase.from("employees").update({ notes: notes || "" }).eq("id", empId);
+    if (error) console.error("Lỗi đồng bộ ghi chú sang nhân viên:", error);
+  };
+
   const handleSaveContractRow = async (index: number) => {
     try {
       const contract = tempContracts[index];
@@ -3254,16 +3283,19 @@ export default function CBPage() {
           });
           notify("Thêm hợp đồng lao động thành công!", "success");
         }
+        if ((contract.notes || "") !== "") await syncNoteToEmployee(empId, contract.notes);
       } else {
         const { error } = await supabase
           .from("contracts")
           .update(dbData)
           .eq("id", contract.id);
-          
+
         if (error) throw error;
+        const originalNote = contracts.find(c => c.id === contract.id)?.notes || "";
+        if ((contract.notes || "") !== originalNote) await syncNoteToEmployee(empId, contract.notes);
         notify("Cập nhật thông tin hợp đồng thành công!", "success");
       }
-      
+
       await fetchContracts();
     } catch (err: any) {
       console.error("Lỗi khi lưu dòng hợp đồng:", err);
@@ -3397,6 +3429,7 @@ export default function CBPage() {
         } else {
           savedCount++;
           ownerOfNumber.set(dbData.contract_number, item.id);
+          if ((item.notes || "") !== "") await syncNoteToEmployee(empId, item.notes);
         }
       }
 
@@ -3484,6 +3517,7 @@ export default function CBPage() {
         } else {
           savedCount++;
           ownerOfNumber.set(numberToSave, item.id);
+          if ((item.notes || "") !== (original.notes || "")) await syncNoteToEmployee(empId, item.notes);
         }
       }
 
@@ -3945,6 +3979,12 @@ export default function CBPage() {
               ? listToUse.find(e => (e.employee_code || "").toString().trim() === contractCode)
               : undefined);
           const stillWorking = !!emp && !(emp.status || "").toLowerCase().includes("nghỉ việc");
+
+          // Đồng bộ "NV Nghỉ việc" từ Danh sách nhân viên (theo Trạng thái HOẶC Ghi chú)
+          // sang hợp đồng — tự ghi vào DB bên dưới, không cần bấm "Lưu tất cả".
+          if (emp && (isResignedNote(emp.status) || isResignedNote(emp.notes)) && !isResignedNote(c.notes)) {
+            patch.notes = "NV Nghỉ việc";
+          }
 
           // (1) Tự điền ngày ký HĐLĐ chính thức khi HĐTV đã kết thúc
           if (
@@ -8833,12 +8873,12 @@ export default function CBPage() {
                 </div>
 
                 <div className="overflow-x-auto overflow-y-auto max-h-[600px] scrollbar-thin">
-                  <table className="w-full text-[11px] text-left border-collapse min-w-[2640px]">
-                    <thead>
-                      <tr className="bg-slate-50 border-b border-slate-200 text-slate-400 font-extrabold uppercase tracking-wider text-[9px] sticky top-0 z-10">
-                        <th className="py-2.5 px-2 w-12 text-center bg-slate-50 border-r border-slate-200">STT</th>
-                        <th className="py-2.5 px-2 w-28 bg-slate-50 border-r border-slate-200">Mã NV</th>
-                        <th className="py-2.5 px-2 w-48 bg-slate-50 border-r border-slate-200">Họ và tên</th>
+                  <table ref={contractTableRef} className="w-full text-[11px] text-left border-collapse min-w-[2640px]">
+                    <thead className="sticky top-0 z-20">
+                      <tr className="bg-slate-50 border-b border-slate-200 text-slate-400 font-extrabold uppercase tracking-wider text-[9px]">
+                        <th style={{ left: contractFrozenLefts[0] }} className="sticky z-10 py-2.5 px-2 w-12 text-center bg-slate-50 border-r border-slate-200">STT</th>
+                        <th style={{ left: contractFrozenLefts[1] }} className="sticky z-10 py-2.5 px-2 w-28 bg-slate-50 border-r border-slate-200">Mã NV</th>
+                        <th style={{ left: contractFrozenLefts[2] }} className="sticky z-10 py-2.5 px-2 w-48 bg-slate-50 border-r border-slate-200 shadow-[3px_0_6px_-2px_rgba(15,23,42,0.25)]">Họ và tên</th>
                         <th className="py-2.5 px-2 w-40 bg-slate-50 border-r border-slate-200">Phòng ban</th>
                         <th className="py-2.5 px-2 w-44 text-center bg-slate-50 border-r border-slate-200">Ngày ký HĐTV</th>
                         <th className="py-2.5 px-2 w-44 bg-slate-50 border-r border-slate-200">Số HĐTV</th>
@@ -8898,11 +8938,11 @@ export default function CBPage() {
                                   : "hover:bg-slate-50/50"
                               }`}>
                                 {/* STT */}
-                                <td className="py-1 px-1 border-r border-slate-100 text-center font-bold text-slate-500">
+                                <td style={{ left: contractFrozenLefts[0] }} className={`sticky z-10 py-1 px-1 border-r border-slate-100 text-center font-bold text-slate-500 ${isResignedNote(c.notes) ? "cell-frozen-resigned" : "cell-frozen"}`}>
                                   {index + 1}
                                 </td>
                                 {/* Mã NV */}
-                                <td className="py-1 px-1 border-r border-slate-100">
+                                <td style={{ left: contractFrozenLefts[1] }} className={`sticky z-10 py-1 px-1 border-r border-slate-100 ${isResignedNote(c.notes) ? "cell-frozen-resigned" : "cell-frozen"}`}>
                                   <input
                                     type="text"
                                     value={c.employee_code || ""}
@@ -8911,7 +8951,7 @@ export default function CBPage() {
                                   />
                                 </td>
                                 {/* Họ và tên */}
-                                <td className="py-1 px-1 border-r border-slate-100 font-bold text-slate-800">
+                                <td style={{ left: contractFrozenLefts[2] }} className={`sticky z-10 py-1 px-1 border-r border-slate-100 font-bold text-slate-800 shadow-[3px_0_6px_-2px_rgba(15,23,42,0.18)] ${isResignedNote(c.notes) ? "cell-frozen-resigned" : "cell-frozen"}`}>
                                   {c.id.startsWith("new-") ? (
                                     // Dòng thêm tay: chỉ 1 ô gõ tên cho gọn. Lúc lưu,
                                     // handleBulkSaveContracts tự dò nhân viên theo tên/mã NV.
@@ -8924,6 +8964,17 @@ export default function CBPage() {
                                     />
                                   ) : (
                                   <div className="flex flex-col gap-1 w-full">
+                                    {c.employee_id && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setContractDetailId(c.id)}
+                                        className="text-left text-xs font-bold text-slate-800 hover:text-blue-600 hover:underline whitespace-nowrap"
+                                        title="Xem đầy đủ thông tin hợp đồng"
+                                      >
+                                        {employees.find(emp => emp.id === c.employee_id)?.name || c.employee_name || "—"}
+                                      </button>
+                                    )}
+                                    {!c.employee_id && (
                                     <select
                                       value={c.employee_id || ""}
                                       onChange={(e) => handleContractCellChange(actualIdx, "employee_id", e.target.value)}
@@ -8936,6 +8987,7 @@ export default function CBPage() {
                                         </option>
                                       ))}
                                     </select>
+                                    )}
                                     {!c.employee_id && (
                                       <input
                                         type="text"
@@ -9143,6 +9195,103 @@ export default function CBPage() {
                   </table>
                 </div>
               </div>
+
+              {/* Popup chi tiết hợp đồng — bấm tên nhân viên để mở; sửa trực tiếp, giữ nguyên các dropdown như trên bảng */}
+              {(() => {
+                const idx = contractDetailId ? tempContracts.findIndex(tc => tc.id === contractDetailId) : -1;
+                if (idx < 0) return null;
+                const c = tempContracts[idx];
+                const inp = "w-full bg-white border border-slate-200 focus:border-blue-300 rounded-lg outline-none py-1.5 px-2 text-xs";
+                const set = (field: keyof Contract) => (e: { target: { value: string } }) => handleContractCellChange(idx, field, e.target.value);
+                const text = (field: keyof Contract, extra = "") => (
+                  <input type="text" value={(c[field] as string) || ""} onChange={set(field)} className={`${inp} ${extra}`} />
+                );
+                const date = (field: keyof Contract) => (
+                  <input type="date" value={(c[field] as string) || ""} onChange={set(field)} className={inp} />
+                );
+                const money = (field: keyof Contract) => (
+                  <input
+                    type="text"
+                    value={c[field] !== null && c[field] !== undefined ? (c[field] as number).toLocaleString("vi-VN") : ""}
+                    onChange={(e) => {
+                      const v = e.target.value.replace(/\D/g, "");
+                      handleContractCellChange(idx, field, v ? parseInt(v) : null);
+                    }}
+                    className={`${inp} text-right font-bold`}
+                  />
+                );
+                const typeOptions = ["Xác định thời hạn", "Không xác định thời hạn", "Thử việc", "1 năm", "2 năm", "3 năm"];
+                const name = employees.find(emp => emp.id === c.employee_id)?.name || c.employee_name || "—";
+                return (
+                  <AtldRowDetail
+                    title={name}
+                    onClose={() => setContractDetailId(null)}
+                    actions={
+                      <button
+                        type="button"
+                        onClick={() => handleSaveContractRow(idx)}
+                        className="text-[11px] font-bold text-white bg-emerald-600 hover:bg-emerald-700 px-3 py-2 rounded-lg cursor-pointer flex items-center gap-1.5"
+                      >
+                        <Save size={13} /> Lưu hợp đồng
+                      </button>
+                    }
+                    sections={[
+                      { title: "Nhân viên", tone: "blue", fields: [
+                        { label: "Họ và tên", wide: true, value: (
+                          <div className="flex flex-col gap-1">
+                            <select value={c.employee_id || ""} onChange={set("employee_id")} className={`${inp} cursor-pointer font-bold`}>
+                              <option value="">-- Chọn nhân viên hệ thống --</option>
+                              {employees.map(emp => <option key={emp.id} value={emp.id}>{emp.name}</option>)}
+                            </select>
+                            {!c.employee_id && text("employee_name")}
+                          </div>
+                        ) },
+                        { label: "Mã NV", value: text("employee_code", "font-mono") },
+                        { label: "Phòng ban", value: (
+                          <select value={c.department || c.employees?.department || ""} onChange={set("department")} className={`${inp} cursor-pointer`}>
+                            <option value="">Chưa phân loại</option>
+                            {deptLists.all.map(n => <option key={n} value={n}>{n}</option>)}
+                          </select>
+                        ) },
+                        { label: "Ghi chú", wide: true, value: (
+                          <ContractNoteSelect value={c.notes || ""} onSave={(val) => handleContractCellChange(idx, "notes", val)} />
+                        ) },
+                      ] },
+                      { title: "Hợp đồng thử việc", tone: "slate", fields: [
+                        { label: "Số HĐTV", wide: true, value: text("probation_contract_number", "font-mono") },
+                        { label: "Ngày ký HĐTV — Từ", value: date("probation_start_date") },
+                        { label: "Ngày ký HĐTV — Đến", value: date("probation_end_date") },
+                      ] },
+                      { title: "Hợp đồng lao động", tone: "slate", fields: [
+                        { label: "Loại HĐLĐ", value: (
+                          <select value={c.type || ""} onChange={set("type")} className={`${inp} cursor-pointer`}>
+                            <option value="">—</option>
+                            {typeOptions.map(t => <option key={t} value={t}>{t}</option>)}
+                            {c.type && !typeOptions.includes(c.type) && <option value={c.type}>{c.type}</option>}
+                          </select>
+                        ) },
+                        { label: "Số HĐLĐ", value: (
+                          <input
+                            type="text"
+                            value={c.contract_number && !c.contract_number.startsWith("IMPORT-") ? c.contract_number : ""}
+                            onChange={set("contract_number")}
+                            placeholder="Số HĐLĐ..."
+                            className={`${inp} font-mono`}
+                          />
+                        ) },
+                        { label: "Ngày ký HĐLĐ — Từ", value: date("sign_date") },
+                        { label: "Ngày ký HĐLĐ — Đến", value: date("expiration_date") },
+                      ] },
+                      { title: "Thu nhập", tone: "orange", fields: [
+                        { label: "Lương BHXH", value: money("base_salary_insurance") },
+                        { label: "Thưởng HQCV", value: money("performance_bonus") },
+                        { label: "Phụ cấp", value: money("allowances") },
+                        { label: "Tổng thu nhập", value: money("total_income") },
+                      ] },
+                    ]}
+                  />
+                );
+              })()}
             </div>
           )}
 
